@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS:GO Bomb Defusal Keypad - Fixed</title>
+    <style>
+        /* CSS STYLES */
+        :root {
+            --bomb-red: #D23432;
+            --bomb-dark: #1A1A1A;
+            --bomb-light: #5A5A5A;
+            --font-mono: 'Consolas', 'Courier New', monospace;
+            --button-bg: #333333;
+            --button-border: #444444;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: var(--bomb-dark);
+            font-family: var(--font-mono);
+            color: var(--bomb-red);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .bomb-container {
+            width: 450px;
+            text-align: center;
+            padding: 25px;
+            border: 5px solid var(--bomb-light);
+            box-shadow: 0 0 50px rgba(210, 52, 50, 0.5);
+            background-color: var(--bomb-dark);
+        }
+
+        .timer {
+            font-size: 85px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            letter-spacing: 5px;
+            animation: blink 1s step-start infinite;
+        }
+
+        .status-message {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: var(--bomb-light);
+        }
+
+        .code-input-display {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 30px;
+        }
+
+        .code-digit {
+            width: 35px;
+            height: 50px;
+            background-color: var(--bomb-light);
+            color: var(--bomb-red);
+            font-size: 30px;
+            line-height: 50px;
+            border: 2px solid var(--bomb-red);
+            text-align: center;
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
+            opacity: 0.5;
+        }
+
+        .code-digit.active {
+            opacity: 1;
+            background-color: var(--bomb-red);
+            color: var(--bomb-dark);
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 300px;
+            margin: 0 auto;
+        }
+
+        .keypad button {
+            width: 100%;
+            height: 70px;
+            background-color: var(--button-bg);
+            color: var(--bomb-red);
+            border: 3px solid var(--bomb-red);
+            font-size: 36px;
+            font-family: var(--font-mono);
+            cursor: pointer;
+            outline: none;
+            transition: background-color 0.1s, transform 0.1s;
+            box-shadow: 0 4px 0 var(--bomb-red);
+            /* Add this to clearly distinguish the special buttons */
+            font-size: 36px; 
+        }
+        
+        /* Adjust special button font size */
+        .keypad button[data-key="CLR"], 
+        .keypad button[data-key="ENT"] {
+            font-size: 20px;
+            line-height: 20px;
+            padding-top: 15px;
+        }
+
+        .keypad button:active {
+            background-color: var(--bomb-red);
+            color: var(--bomb-dark);
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 var(--bomb-red);
+        }
+
+        /* Defused/Exploded Screens */
+        .full-screen-message {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            font-size: 50px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        #defusedScreen {
+            background-color: darkgreen;
+            color: white;
+        }
+
+        #explodedScreen {
+            background-color: var(--bomb-red);
+            color: white;
+        }
+
+        /* Keyframe Animation */
+        @keyframes blink {
+            50% { opacity: 0.5; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="bomb-container" id="bombContainer">
+        <div class="timer" id="timer">01:15</div>
+        <div class="status-message">ENTER CODE TO DEFUSE</div>
+
+        <div class="code-input-display" id="codeInputDisplay">
+            <div class="code-digit" id="digit-0"></div>
+            <div class="code-digit" id="digit-1"></div>
+            <div class="code-digit" id="digit-2"></div>
+            <div class="code-digit" id="digit-3"></div>
+            <div class="code-digit" id="digit-4"></div>
+            <div class="code-digit" id="digit-5"></div>
+            <div class="code-digit" id="digit-6"></div>
+        </div>
+
+        <div class="status-message" id="message">Awaiting Input...</div>
+
+        <div class="keypad">
+            <button data-key="1">1</button>
+            <button data-key="2">2</button>
+            <button data-key="3">3</button>
+            <button data-key="4">4</button>
+            <button data-key="5">5</button>
+            <button data-key="6">6</button>
+            <button data-key="7">7</button>
+            <button data-key="8">8</button>
+            <button data-key="9">9</button>
+            <button data-key="CLR">CLR</button>
+            <button data-key="0">0</button>
+            <button data-key="ENT">ENT</button>
+        </div>
+    </div>
+
+    <div class="full-screen-message" id="defusedScreen">
+        <div>BOMB DEFUSED!</div>
+        <div style="font-size: 25px; margin-top: 20px;">Counter-Terrorists Win.</div>
+    </div>
+
+    <div class="full-screen-message" id="explodedScreen">
+        <div>BOOM!</div>
+        <div style="font-size: 25px; margin-top: 20px;">Terrorists win.</div>
+    </div>
+
+    <script>
+        // JAVASCRIPT LOGIC
+        const CORRECT_CODE = "7355608";
+        const CODE_LENGTH = CORRECT_CODE.length;
+        const INITIAL_TIME_SECONDS = 75; // 1 minute 15 seconds
+        let inputCode = "";
+        let isDefused = false;
+        let timeLeft = INITIAL_TIME_SECONDS;
+
+        const messageEl = document.getElementById('message');
+        const timerEl = document.getElementById('timer');
+        const bombContainer = document.getElementById('bombContainer');
+        const defusedScreen = document.getElementById('defusedScreen');
+        const explodedScreen = document.getElementById('explodedScreen');
+        const keypad = document.querySelector('.keypad');
+
+        // Function to update the code display on screen
+        function updateCodeDisplay() {
+            for (let i = 0; i < CODE_LENGTH; i++) {
+                const digitEl = document.getElementById(`digit-${i}`);
+                if (!digitEl) continue;
+
+                if (i < inputCode.length) {
+                    digitEl.textContent = inputCode[i];
+                    digitEl.classList.remove('active');
+                    digitEl.style.opacity = '1';
+                } else {
+                    digitEl.textContent = '';
+                    if (i === inputCode.length) {
+                        digitEl.classList.add('active'); // Highlight the active input slot
+                        digitEl.style.opacity = '1';
+                    } else {
+                        digitEl.classList.remove('active');
+                        digitEl.style.opacity = '0.5';
+                    }
+                }
+            }
+        }
+
+        // Function to check the entered code
+        function checkCode() {
+            if (isDefused) return;
+            
+            if (inputCode === CORRECT_CODE) {
+                isDefused = true;
+                clearInterval(timerInterval);
+                bombContainer.style.display = 'none';
+                defusedScreen.style.display = 'flex';
+                document.body.style.backgroundColor = 'darkgreen';
+            } else {
+                // Flash an error message
+                messageEl.textContent = "INCORRECT CODE! (Press CLR to retry)";
+                
+                // Keep the incorrect code displayed briefly, then clear
+                setTimeout(() => {
+                    inputCode = "";
+                    updateCodeDisplay();
+                    messageEl.textContent = "Awaiting Input...";
+                }, 1500);
+            }
+        }
+
+        // **FIXED: Handle button clicks (This is what makes the keypad work)**
+        keypad.addEventListener('click', (e) => {
+            if (isDefused || timeLeft <= 0) return;
+
+            const button = e.target.closest('button');
+            if (!button) return;
+
+            const key = button.getAttribute('data-key');
+
+            if (/[0-9]/.test(key)) {
+                // Number key pressed
+                if (inputCode.length < CODE_LENGTH) {
+                    inputCode += key;
+                    updateCodeDisplay();
+                    messageEl.textContent = "Inputting...";
+                }
+                // If code is complete after this press, check it
+                if (inputCode.length === CODE_LENGTH) {
+                    // Automatically check the code if 7 digits are entered
+                    // checkCode(); 
+                    // Changed: require 'ENT' for explicit check based on typical keypad usage
+                    messageEl.textContent = "Code Complete. Press ENT.";
+                }
+
+            } else if (key === 'CLR') {
+                // Clear key pressed
+                inputCode = "";
+                updateCodeDisplay();
+                messageEl.textContent = "Code Cleared. Awaiting Input...";
+
+            } else if (key === 'ENT') {
+                // Enter key pressed
+                if (inputCode.length === CODE_LENGTH) {
+                    checkCode();
+                } else {
+                    messageEl.textContent = "Input Incomplete (Need 7 digits)";
+                }
+            }
+        });
+        
+        // Timer Logic
+        function updateTimerDisplay() {
+            const minutes = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+            const seconds = String(timeLeft % 60).padStart(2, '0');
+            timerEl.textContent = `${minutes}:${seconds}`;
+        }
+
+        const timerInterval = setInterval(() => {
+            if (isDefused) return;
+
+            timeLeft--;
+            updateTimerDisplay();
+
+            // Low Time Warning Effects
+            if (timeLeft <= 10 && timeLeft > 0) {
+                // Blink the timer color
+                timerEl.style.color = (timeLeft % 2 === 0) ? 'white' : 'var(--bomb-red)';
+                // Blink the body background color
+                document.body.style.backgroundColor = (timeLeft % 2 === 0) ? '#500000' : 'var(--bomb-dark)';
+            } else if (timeLeft > 10) {
+                timerEl.style.color = 'var(--bomb-red)';
+                document.body.style.backgroundColor = 'var(--bomb-dark)';
+            }
+
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                bombContainer.style.display = 'none';
+                explodedScreen.style.display = 'flex';
+                document.body.style.backgroundColor = 'darkred';
+            }
+        }, 1000);
+
+
+        // Initial setup
+        updateCodeDisplay();
+        updateTimerDisplay();
+
+    </script>
+</body>
+</html>
